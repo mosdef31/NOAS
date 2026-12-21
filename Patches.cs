@@ -145,6 +145,29 @@ namespace AirSpawn
     }
 
     // ──────────────────────────────────────────────────────────────────────────
+    // Patch 2 — Hangar.TrySpawnAircraft
+    //
+    // The spawn flow refuses before Hangar.SpawnAircraft is ever reached: Hangar.CanSpawnAircraft
+    // requires Hangar.Available, and Available is false while the aircraft spawned last time has
+    // not cleared the hangar/taxi radius (WaitForUnitToLeave, run from the door coroutine). On a
+    // crowded runway that unit never leaves, so every hangar stays unavailable and no spawn is
+    // accepted. An air spawn needs neither runway nor hangar door, so re-open the hangar for
+    // player air spawns only. AI/supply spawns (player == null) and ground spawns are untouched.
+    // ──────────────────────────────────────────────────────────────────────────
+    [HarmonyPatch(typeof(Hangar), "TrySpawnAircraft")]
+    internal static class Patch_Hangar_TrySpawnAircraft
+    {
+        private static void Prefix(Hangar __instance, Player player)
+        {
+            if (player == null) return;
+            AirSpawnConfig cfg = AirSpawnPlugin.Instance!.Settings;
+            if (!cfg.EnableAirSpawn.Value) return;
+            if (__instance.Available || __instance.Disabled) return;
+            __instance.Networkavailable = true;
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
     // Patch 3 — Encyclopedia.AfterLoad (private static wrapper)
     //
     // The static AfterLoad(Encyclopedia instance) is called by the asset loader
